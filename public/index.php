@@ -15,13 +15,46 @@ if (empty($_GET['city'])) {
 }
 
 $city = $_GET['city'];
-$service = new \WeatherApp\WeatherService();
 
-$weatherData = json_decode($service->fetchWeather($city), true);
+$cachedData = null;
+
+try {
+    $redis = new \Predis\Client();
+    $cacheKey = "weather:{$city}";
+    $cachedData = $redis->get($cacheKey);
+
+} catch (\Exception $e) {
+    error_log("Error capturing {$city} weather information: " . $e->getMessage());
+}
+
+if ($cachedData) {
+    $weatherData = json_decode($cachedData, true);
+    $source = 'cache';
+} else {
+    try {
+        $service = new \WeatherApp\WeatherService();
+
+        $rawResponse = $service->fetchWeather($city);
+
+        if(isset($redis)) {
+            $redis->setex($cacheKey, $_ENV['CACHE_EXPIRATION'], $rawResponse);
+        }
+
+        $source = 'api';
+        $weatherData = json_decode($rawResponse, true);
+
+    } catch (\Exception $e) {
+        http_response_code(502);
+        echo json_encode(["error" => "External Weather API is unavailable"]);
+        die();
+    }
+    
+}   
 
 $finalResponse = [
     "message" => "Fetching weather for $city...",
     "status" => "success",
+    "source" => $source,
     "data" => $weatherData
 ];
 
