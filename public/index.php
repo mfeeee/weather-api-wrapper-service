@@ -14,3 +14,15 @@ if (empty($_GET['city'])) {
     die();
 }
 
+$city = $_GET['city'];
+$service = new \WeatherApp\WeatherService();
+
+$weatherData = json_decode($service->fetchWeather($city), true);
+
+$finalResponse = [
+    "message" => "Fetching weather for $city...",
+    "status" => "success",
+    "data" => $weatherData
+];
+
+echo json_encode($finalResponse, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
